@@ -1,3 +1,35 @@
+import {useState} from "react";
+import {useNavigate, Link} from "react-router-dom";
+import {registerUser, sendVerificationEmail} from "../services/authService";
+import { getFriendlyErrorMessage } from "../utils/authErrorMessages";
+import "./AuthPages.css";
+
+function RegisterPage() {
+    const [email, setEmail] = useState("");
+    const [password, setPassword] = useState("");
+    const [showPassword, setShowPassword] = useState(true);
+    const [confirmPassword, setConfirmPassword] = useState("");
+    const [showConfirmPassword, setShowConfirmPassword] = useState(true);
+    const [error, setError] = useState("");
+    const [loading, setLoading] = useState(false);
+    const navigate = useNavigate();
+
+    async function handleSubmit(event) {
+        event.preventDefault();
+        setError("");
+
+        if (!email) {
+            setError("Email is required.");
+            return;
+        }
+
+        if (!password) {
+            setError("Password is required.");
+            return;
+        }
+
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            setError("Please enter a valid email address.");
             return;
         }
 
@@ -110,5 +142,3 @@
 
 
 export default RegisterPage;
-
-
