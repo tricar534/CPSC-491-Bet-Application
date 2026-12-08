@@ -13,6 +13,9 @@ router.post("/", authMiddleware, requireVerifiedEmail, createBet);
 router.get("/mine", authMiddleware, listMyBets);
 router.get("/public", authMiddleware, listPublicBets);
 router.get("/:id", authMiddleware, getBetById);
+// Joining requires a verified email, like creating a Bet (the spec requires verification
+// to create or join). Authenticate first, then check verification, then join.
+router.post("/:id/join", authMiddleware, requireVerifiedEmail, joinBet);
 
 // Joining requires a verified email, like creating a Bet (the spec requires verification
 // to create or join). Authenticate first, then check verification, then join.

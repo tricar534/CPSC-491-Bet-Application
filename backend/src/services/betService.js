@@ -8,6 +8,7 @@ const {
     BET_SIDE,
     BET_PARTICIPANT_ROLE,
     BET_VISIBILITY,
+    shouldActivateBet,
 } = require("../models/betModel");
 const { BetJoinError, JOIN_ERROR } = require("../errors/betJoinError");
 const { BetEditError, EDIT_ERROR } = require("../errors/betEditError");

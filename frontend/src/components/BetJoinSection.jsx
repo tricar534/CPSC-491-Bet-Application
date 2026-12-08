@@ -41,6 +41,10 @@ function getJoinError(err) {
 // contains the updated Bet, so the page can update without a second request.
 
 function BetJoinSection({bet, viewerParticipation, uid, emailVerified, onJoined}) {
+// onAlreadyJoined is called when the server says the user already joined (for example,
+// in another tab), so the page can reload the Bet and show their side.
+
+function BetJoinSection({bet, viewerParticipation, uid, emailVerified, onJoined, onAlreadyJoined}) {
     const [side, setSide] = useState("");
     const [termsAcknowledged, setTermsAcknowledged] = useState(false);
     const [submitting, setSubmitting] = useState(false);

@@ -16,6 +16,7 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route path="/" element={<RootRedirect/>} />
         <Route path="/login" element={<LoginPage/>} />
         <Route path="/register" element={<RegisterPage/>} />
         <Route path="/home" element={<HomePage/>}/>
@@ -26,6 +27,8 @@ function App() {
         <Route path="/bets/:betId" element={<BetDetailsPage/>}/>
         <Route path="/bets/:betId/edit" element={<EditBetPage/>}/>
         <Route path="/verify-email" element={<VerifyEmailPage/>}/>
+        {/* Any other address shows Page not found (SCRUM-110). */}
+        <Route path="*" element={<NotFoundPage/>}/>
       </Routes>
     </BrowserRouter>
   );

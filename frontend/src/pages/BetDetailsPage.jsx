@@ -46,6 +46,13 @@ function BetDetailsPage() {
     const [notFound, setNotFound] = useState(false);
     const [error, setError] = useState("");
 
+    // The Bet the page is showing right now. A join or reload that finishes after the
+    // user has moved to another Bet checks this, so it can't put the old Bet on screen.
+    const betIdRef = useRef(betId);
+    useEffect(() => {
+        betIdRef.current = betId;
+    }, [betId]);
+
     useEffect(() => {
         if (!isAuthenticated) {
             return;

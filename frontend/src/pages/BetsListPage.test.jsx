@@ -1,6 +1,6 @@
 import { vi, describe, it, beforeEach, expect } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Routes, Route } from "react-router-dom";
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { MemoryRouter, Routes, Route, useParams } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import { fetchPublicBets } from "../services/betService";
 import BetsListPage from "../pages/BetsListPage";
@@ -92,6 +92,48 @@ describe("BetsListPage", () => {
         );
     });
 
+    it("doesn't also show the empty message or a table when the fetch fails", async () => {
+        fetchPublicBets.mockRejectedValue(new Error("network error"));
+
+        renderPage();
+
+        await screen.findByRole("alert");
+        expect(screen.queryByText("No public bets yet.")).not.toBeInTheDocument();
+        expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    });
+
+    it("doesn't show an error with the empty message when there are no bets", async () => {
+        fetchPublicBets.mockResolvedValue([]);
+
+        renderPage();
+
+        await screen.findByText("No public bets yet.");
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("shows only the loading message while bets are loading", async () => {
+        fetchPublicBets.mockReturnValue(new Promise(() => { }));
+
+        renderPage();
+
+        expect(await screen.findByText("Loading bets...")).toBeInTheDocument();
+        expect(screen.queryByText("No public bets yet.")).not.toBeInTheDocument();
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    });
+
+    it("shows the list without an error when the fetch succeeds", async () => {
+        fetchPublicBets.mockResolvedValue([fakeBet()]);
+
+        renderPage();
+
+        expect(await screen.findByRole("table")).toBeInTheDocument();
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        expect(screen.queryByText("No public bets yet.")).not.toBeInTheDocument();
+    });
+
+
+
     it("fetches public bets only once auth resolves", async () => {
         fetchPublicBets.mockResolvedValue([fakeBet()]);
 
@@ -100,5 +142,325 @@ describe("BetsListPage", () => {
         await waitFor(() => {
             expect(fetchPublicBets).toHaveBeenCalledTimes(1);
         });
+    });
+});
+
+describe("BetsListPage: bet links and auth", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        useAuth.mockReturnValue({ loading: false, isAuthenticated: true });
+    });
+
+    it("shows every bet, in the order the API returned them", async () => {
+        fetchPublicBets.mockResolvedValue([
+            fakeBet({ id: "bet-3", title: "Third bet" }),
+            fakeBet({ id: "bet-1", title: "First bet" }),
+            fakeBet({ id: "bet-2", title: "Second bet" }),
+        ]);
+
+        renderPage();
+
+        await screen.findByRole("link", { name: "Third bet" });
+        expect(
+            screen.getAllByRole("row")
+                .slice(1) // Skip the table header.
+                .map((row) => row.querySelector("a")?.textContent)
+        ).toEqual([
+            "Third bet",
+            "First bet",
+            "Second bet",
+        ]);
+    });
+
+    it("links each title to /bets/:id", async () => {
+        fetchPublicBets.mockResolvedValue([
+            fakeBet({ id: "bet-1", title: "First bet" }),
+            fakeBet({ id: "bet-2", title: "Second bet" }),
+        ]);
+
+        renderPage();
+
+        expect(await screen.findByRole("link", { name: "First bet" })).toHaveAttribute("href", "/bets/bet-1");
+        expect(screen.getByRole("link", { name: "Second bet" })).toHaveAttribute("href", "/bets/bet-2");
+    });
+
+    it("opens the /bets/:betId route when a title is clicked", async () => {
+        fetchPublicBets.mockResolvedValue([fakeBet({ id: "bet-7", title: "Lucky bet" })]);
+
+        function BetRoute() {
+            const { betId } = useParams();
+            return <p>Bet page for {betId}</p>;
+        }
+
+        render(
+            <MemoryRouter initialEntries={["/bets"]}>
+                <Routes>
+                    <Route path="/bets" element={<BetsListPage />} />
+                    <Route path="/bets/:betId" element={<BetRoute />} />
+                </Routes>
+            </MemoryRouter>
+        );
+
+        fireEvent.click(await screen.findByRole("link", { name: "Lucky bet" }));
+
+        expect(await screen.findByText("Bet page for bet-7")).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Lucky bet" })).not.toBeInTheDocument();
+    });
+
+    it("doesn't fetch public bets when the user is signed out", () => {
+        useAuth.mockReturnValue({ loading: false, isAuthenticated: false });
+
+        renderPage();
+
+        expect(fetchPublicBets).not.toHaveBeenCalled();
+    });
+
+    it("doesn't fetch public bets while auth is loading", () => {
+        useAuth.mockReturnValue({ loading: true, isAuthenticated: false });
+
+        renderPage();
+
+        expect(fetchPublicBets).not.toHaveBeenCalled();
+    });
+    
+    it("provides a Back to Home link", () => {
+        renderPage();
+
+        expect(
+            screen.getByRole("link", { name: "Back to Home" })
+        ).toHaveAttribute("href", "/home");
+    });
+
+});
+
+describe("BetsListPage: search functionality (SCRUM-116)", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+
+        useAuth.mockReturnValue({
+            loading: false,
+            isAuthenticated: true,
+        });
+
+        fetchPublicBets.mockResolvedValue([
+            fakeBet({
+                id: "bet-1",
+                title: "Will the Dodgers win on Friday?",
+            }),
+            fakeBet({
+                id: "bet-2",
+                title: "Will it rain tomorrow?",
+            }),
+            fakeBet({
+                id: "bet-3",
+                title: "Will the Dodgers win next week?",
+            }),
+        ]);
+    });
+
+    it("filters public bets by partial title", async () => {
+        renderPage();
+
+        const search = await screen.findByRole("searchbox", {
+            name: "Search public bets",
+        });
+
+        fireEvent.change(search, {
+            target: { value: "Dodgers" },
+        });
+
+        expect(
+            screen.getByRole("link", {
+                name: "Will the Dodgers win on Friday?",
+            })
+        ).toBeInTheDocument();
+
+        expect(
+            screen.getByRole("link", {
+                name: "Will the Dodgers win next week?",
+            })
+        ).toBeInTheDocument();
+
+        expect(
+            screen.queryByRole("link", {
+                name: "Will it rain tomorrow?",
+            })
+        ).not.toBeInTheDocument();
+
+        expect(screen.getByRole("status")).toHaveTextContent(
+            "Showing 2 of 3 public bets"
+        );
+    });
+
+    it("matches titles regardless of letter case", async () => {
+        renderPage();
+
+        const search = await screen.findByRole("searchbox", {
+            name: "Search public bets",
+        });
+
+        fireEvent.change(search, {
+            target: { value: "RAIN" },
+        });
+
+        expect(
+            screen.getByRole("link", {
+                name: "Will it rain tomorrow?",
+            })
+        ).toBeInTheDocument();
+
+        expect(screen.getByRole("status")).toHaveTextContent(
+            "Showing 1 of 3 public bets"
+        );
+    });
+
+    it("ignores leading and trailing search whitespace", async () => {
+        renderPage();
+
+        const search = await screen.findByRole("searchbox", {
+            name: "Search public bets",
+        });
+
+        fireEvent.change(search, {
+            target: { value: "  rain  " },
+        });
+
+        expect(
+            screen.getByRole("link", {
+                name: "Will it rain tomorrow?",
+            })
+        ).toBeInTheDocument();
+
+        expect(screen.getByRole("status")).toHaveTextContent(
+            "Showing 1 of 3 public bets"
+        );
+    });
+
+    it("shows a distinct message when no bets match", async () => {
+        renderPage();
+
+        const search = await screen.findByRole("searchbox", {
+            name: "Search public bets",
+        });
+
+        fireEvent.change(search, {
+            target: { value: "nonexistent bet" },
+        });
+
+        expect(
+            screen.getByText("No public bets match your search.")
+        ).toBeInTheDocument();
+
+        expect(
+            screen.queryByText("No public bets yet.")
+        ).not.toBeInTheDocument();
+
+        expect(screen.queryByRole("table")).not.toBeInTheDocument();
+
+        expect(screen.getByRole("status")).toHaveTextContent(
+            "Showing 0 of 3 public bets"
+        );
+    });
+
+    it("restores the full list when the search is cleared", async () => {
+        renderPage();
+
+        const search = await screen.findByRole("searchbox", {
+            name: "Search public bets",
+        });
+
+        fireEvent.change(search, {
+            target: { value: "rain" },
+        });
+
+        fireEvent.click(
+            screen.getByRole("button", { name: "Clear search" })
+        );
+
+        expect(search).toHaveValue("");
+
+        expect(
+            screen.getByRole("link", {
+                name: "Will the Dodgers win on Friday?",
+            })
+        ).toBeInTheDocument();
+
+        expect(
+            screen.getByRole("link", {
+                name: "Will it rain tomorrow?",
+            })
+        ).toBeInTheDocument();
+
+        expect(
+            screen.getByRole("link", {
+                name: "Will the Dodgers win next week?",
+            })
+        ).toBeInTheDocument();
+
+        expect(screen.getByRole("status")).toHaveTextContent(
+            "Showing 3 of 3 public bets"
+        );
+    });
+
+    it("preserves Bet Details navigation after filtering", async () => {
+        function BetRoute() {
+            const { betId } = useParams();
+            return <p>Bet page for {betId}</p>;
+        }
+
+        render(
+            <MemoryRouter initialEntries={["/bets"]}>
+                <Routes>
+                    <Route
+                        path="/bets"
+                        element={<BetsListPage />}
+                    />
+                    <Route
+                        path="/bets/:betId"
+                        element={<BetRoute />}
+                    />
+                </Routes>
+            </MemoryRouter>
+        );
+
+        const search = await screen.findByRole("searchbox", {
+            name: "Search public bets",
+        });
+
+        fireEvent.change(search, {
+            target: { value: "rain" },
+        });
+
+        fireEvent.click(
+            screen.getByRole("link", {
+                name: "Will it rain tomorrow?",
+            })
+        );
+
+        expect(
+            await screen.findByText("Bet page for bet-2")
+        ).toBeInTheDocument();
+    });
+
+    it("does not make additional API requests while searching", async () => {
+        renderPage();
+
+        const search = await screen.findByRole("searchbox", {
+            name: "Search public bets",
+        });
+
+        fireEvent.change(search, {
+            target: { value: "Dodgers" },
+        });
+
+        fireEvent.change(search, {
+            target: { value: "rain" },
+        });
+
+        fireEvent.click(
+            screen.getByRole("button", { name: "Clear search" })
+        );
+
+        expect(fetchPublicBets).toHaveBeenCalledTimes(1);
     });
 });

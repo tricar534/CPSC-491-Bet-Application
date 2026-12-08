@@ -311,9 +311,8 @@ describe("POST /api/bets (Create Bet Integration)", () => {
     });
 
     describe("malformed or non-object request bodies (400)", () => {
-        // express.json() rejects bad JSON before any route runs, so Express's default error handler
-        // answers with an HTML page instead of our JSON error shape. Only the status and the
-        // "nothing was written" guarantee are asserted here. See "Known gaps" in README.md.
+        // express.json() rejects bad JSON before any route runs. SCRUM-121 added an error handler
+        // in app.js so the response uses our standard { error, message } JSON shape, not HTML.
         it("returns 400 for malformed JSON and never reaches authentication or Firestore", async () => {
             const res = await request(app)
                 .post("/api/bets")
@@ -322,10 +321,15 @@ describe("POST /api/bets (Create Bet Integration)", () => {
                 .send("{\"title\":");
 
             expect(res.status).toBe(400);
+            expect(res.headers["content-type"]).toMatch(/application\/json/);
+            expect(res.body).toEqual({
+                error: "invalid_request",
+                message: "Request body must be valid JSON.",
+            });
             expect(auth.verifyIdToken).not.toHaveBeenCalled();
             expect(mockBatchSet).not.toHaveBeenCalled();
             expect(mockBatchCommit).not.toHaveBeenCalled();
-        });
+        });    
 
         it("returns 400 invalid_request when the JSON body is an array", async () => {
             const res = await postBet([validMonetaryBody()]);

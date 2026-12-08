@@ -283,3 +283,4 @@ module.exports = {
     validateEditBetBody,
     EDITABLE_BET_FIELDS,
 };
+};
