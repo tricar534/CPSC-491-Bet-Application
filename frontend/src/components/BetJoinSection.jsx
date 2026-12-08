@@ -1,9 +1,9 @@
-import {useState} from "react";
-import {Link} from "react-router-dom";
-import {joinBet} from "../services/betService";
-import {canJoinBet, outcomeForSide} from "../utils/betJoinEligibility";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { joinBet } from "../services/betService";
+import { canJoinBet, outcomeForSide } from "../utils/betJoinEligibility";
 import "./BetJoinSection.css";
- 
+
 const SIDES = ["A", "B"];
 
 // friendly message for each join error from the backend (SCRUM-54)
@@ -18,11 +18,11 @@ function getJoinError(err) {
     const code = err?.body?.error;
 
     if (status === 403) {
-        return { message: "Verify your email before joining this Bet.", showVerifyLink: true};
+        return { message: "Verify your email before joining this Bet.", showVerifyLink: true };
     }
     if (status === 404) {
         // The Bet was deleted or made private, so joining can't work: hide the form.
-        return {message: "This Bet is no longer available.", hideForm: true};
+        return { message: "This Bet is no longer available.", hideForm: true };
     }
     if (status === 409) {
         return {
@@ -30,7 +30,7 @@ function getJoinError(err) {
             hideForm: true,
         };
     }
-    return {message: "Unable to join this Bet. Please try again."};
+    return { message: "Unable to join this Bet. Please try again." };
 }
 
 // the join section on the Bet Details page. It shows one of:
@@ -43,16 +43,17 @@ function getJoinError(err) {
 // onAlreadyJoined is called when the server says the user already joined (for example,
 // in another tab), so the page can reload the Bet and show their side.
 
-function BetJoinSection({bet, viewerParticipation, uid, emailVerified, onJoined, onAlreadyJoined}) {
+function BetJoinSection({ bet, viewerParticipation, uid, emailVerified, onJoined, onAlreadyJoined }) {
     const [side, setSide] = useState("");
     const [termsAcknowledged, setTermsAcknowledged] = useState(false);
+    const [shareDisplayName, setShareDisplayName] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [joinError, setJoinError] = useState(null);
 
     if (viewerParticipation) {
         const outcome = outcomeForSide(bet, viewerParticipation.side);
         return (
-            <section className = "bet-join" aria-label="Your side">
+            <section className="bet-join" aria-label="Your side">
                 <p className="bet-join-joined">
                     {viewerParticipation.role === "creator"
                         ? <>You created this Bet and picked <strong>{outcome}</strong>.</>
@@ -62,7 +63,7 @@ function BetJoinSection({bet, viewerParticipation, uid, emailVerified, onJoined,
         );
     }
 
-    if (!canJoinBet({bet, uid, viewerParticipation})) {
+    if (!canJoinBet({ bet, uid, viewerParticipation })) {
         return null;
     }
 
@@ -89,11 +90,15 @@ function BetJoinSection({bet, viewerParticipation, uid, emailVerified, onJoined,
         setJoinError(null);
         setSubmitting(true);
         try {
-            const data = await joinBet(bet.id, {side, termsAcknowledged});
+            const data = await joinBet(bet.id, {
+                side,
+                termsAcknowledged,
+                shareDisplayName,
+            });
             onJoined?.(data);
         } catch (err) {
             if (!err?.status) {
-                console.error("Failed to join bet: " , err);
+                console.error("Failed to join bet: ", err);
             }
             setJoinError(getJoinError(err));
             if (err?.status === 409 && err?.body?.error === "already_joined") {
@@ -132,6 +137,17 @@ function BetJoinSection({bet, viewerParticipation, uid, emailVerified, onJoined,
                         onChange={(event) => setTermsAcknowledged(event.target.checked)}
                     />
                     <span>I understand and agree to the terms of this Bet.</span>
+                </label>
+                <label className="bet-join-checkbox">
+                    <input
+                        type="checkbox"
+                        checked={shareDisplayName}
+                        onChange={(event) => setShareDisplayName(event.target.checked)}
+                    />
+                    <span>
+                        Allow other participants in this Bet to see my display name.
+                        (Optional)
+                    </span>
                 </label>
 
                 {joinError && (

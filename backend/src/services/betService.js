@@ -1,5 +1,5 @@
 const { FieldValue, Timestamp } = require("firebase-admin/firestore");
-const {db, auth} = require("../config/firebaseAdmin");
+const { db, auth } = require("../config/firebaseAdmin");
 const {
     BET_COLLECTION,
     BET_PARTICIPANTS_SUBCOLLECTION,
@@ -79,7 +79,7 @@ async function createBet({
 function timestampToIso(value) {
     return value instanceof Timestamp ? value.toDate().toISOString() : value ?? null;
 }
- 
+
 function serializeBetDoc(doc) {
     const data = doc.data();
     return {
@@ -90,7 +90,7 @@ function serializeBetDoc(doc) {
         outcomeDeadline: timestampToIso(data.outcomeDeadline),
     };
 }
- 
+
 // Looks up the creator's display name via the Admin SDK. This is a network call
 // that can fail for reasons unrelated to the bet (deleted user, auth outage,
 // quota) - any failure falls back to null rather than failing the whole request.
@@ -131,16 +131,16 @@ async function getBetsByCreator(uid) {
         .collection(BET_COLLECTION)
         .where("creatorUid", "==", uid)
         .get();
- 
+
     return snapshot.docs
         .map(serializeBetDoc)
         .sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0));
 }
- 
+
 function toIsoString(value) {
     return value instanceof Timestamp ? value.toDate().toISOString() : value;
 }
- 
+
 function serializeBet(doc) {
     const data = doc.data();
     return {
@@ -153,7 +153,7 @@ function serializeBet(doc) {
         createdAt: toIsoString(data.createdAt),
     };
 }
- 
+
 // Sorted in memory (rather than an orderBy in the query) so this simple listing
 // doesn't require a Firestore composite index on (visibility, createdAt).
 async function listPublicBets() {
@@ -161,7 +161,7 @@ async function listPublicBets() {
         .collection(BET_COLLECTION)
         .where("visibility", "==", BET_VISIBILITY.PUBLIC)
         .get();
- 
+
     return snapshot.docs
         .map(serializeBet)
         .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
@@ -169,14 +169,14 @@ async function listPublicBets() {
 
 // bets can be joined while they are a Draft or Active 
 const JOINABLE_STATUSES = [BET_STATUS.DRAFT, BET_STATUS.ACTIVE];
- 
+
 // Adds the user to a public Bet on the chosen side. Everything happens in one Firestore
 // transaction, so two quick requests can't create two participant records or wrong counts.
 // Firestore requires every read in a transaction to happen before any write.
 // The uid always comes from the verified token (the controller passes req.user.uid).
 // If this join gives the Bet people on both sides, it also moves a Draft to Active
 // (SCRUM-55), in the same transaction, so the join and the activation happen together.
-async function joinBet(betId, uid, side) {
+async function joinBet(betId, uid, side, shareDisplayName = false) {
     const betRef = db.collection(BET_COLLECTION).doc(betId);
     const participantRef = betRef.collection(BET_PARTICIPANTS_SUBCOLLECTION).doc(uid);
 
@@ -184,26 +184,26 @@ async function joinBet(betId, uid, side) {
         // Reads first.
         const betSnap = await transaction.get(betRef);
         const participantSnap = await transaction.get(participantRef);
- 
+
         if (!betSnap.exists) {
             throw new BetJoinError(JOIN_ERROR.NOT_FOUND, "Bet not found.");
         }
- 
+
         const bet = betSnap.data();
- 
+
         // Private Bets look the same as missing ones, so their existence isn't revealed.
         if (bet.visibility !== BET_VISIBILITY.PUBLIC) {
             throw new BetJoinError(JOIN_ERROR.NOT_FOUND, "Bet not found.");
         }
- 
+
         if (bet.creatorUid === uid) {
             throw new BetJoinError(JOIN_ERROR.CREATOR, "You created this Bet and are already a participant.");
         }
- 
+
         if (participantSnap.exists) {
             throw new BetJoinError(JOIN_ERROR.ALREADY_JOINED, "You have already joined this Bet.");
         }
- 
+
         // Fail closed: a missing or invalid deadline means the Bet can't be joined.
         const deadlineMs = bet.deadline instanceof Timestamp ? bet.deadline.toMillis() : NaN;
         const isOpen = JOINABLE_STATUSES.includes(bet.status) && Date.now() < deadlineMs;
@@ -216,9 +216,10 @@ async function joinBet(betId, uid, side) {
             side,
             role: BET_PARTICIPANT_ROLE.PARTICIPANT,
             termsAcknowledged: true,
+            shareDisplayName: shareDisplayName === true,
             joinedAt: FieldValue.serverTimestamp(),
         });
- 
+
         const updates = {
             participantUids: FieldValue.arrayUnion(uid),
             participantCount: FieldValue.increment(1),
@@ -240,7 +241,7 @@ async function joinBet(betId, uid, side) {
 
         transaction.update(betRef, updates);
     });
- 
+
     return getBetById(betId);
 }
 
@@ -252,14 +253,64 @@ async function getViewerParticipation(betId, uid) {
         .collection(BET_PARTICIPANTS_SUBCOLLECTION)
         .doc(uid)
         .get();
- 
+
     if (!snap.exists) {
         return null;
     }
- 
+
     const { side, role } = snap.data();
     return { side, role };
 }
+
+// SCRUM-118: Return safe participant information for a bet.
+// Never expose Firebase UIDs, email addresses, or other private fields.
+// Only participants who explicitly opted in have their display names shown.
+async function getBetParticipantDisplayList(betId) {
+    const snapshot = await db
+        .collection(BET_COLLECTION)
+        .doc(betId)
+        .collection(BET_PARTICIPANTS_SUBCOLLECTION)
+        .get();
+
+    const participants = await Promise.all(
+        snapshot.docs.map(async (doc) => {
+            const participant = doc.data() ?? {};
+
+            if (
+                participant.side !== BET_SIDE.A &&
+                participant.side !== BET_SIDE.B
+            ) {
+                return null;
+            }
+
+            let displayName = null;
+
+            // Existing participants without this field remain anonymous.
+            if (participant.shareDisplayName === true) {
+                try {
+                    const userRecord = await auth.getUser(doc.id);
+
+                    if (
+                        typeof userRecord.displayName === "string" &&
+                        userRecord.displayName.trim().length > 0
+                    ) {
+                        displayName = userRecord.displayName.trim();
+                    }
+                } catch {
+                    // Deleted or unavailable accounts remain anonymous.
+                }
+            }
+
+            return {
+                side: participant.side,
+                displayName,
+            };
+        })
+    );
+
+    return participants.filter((participant) => participant !== null);
+}
+
 
 module.exports = {
     createBet,
@@ -268,4 +319,5 @@ module.exports = {
     listPublicBets,
     joinBet,
     getViewerParticipation,
+    getBetParticipantDisplayList,
 };
