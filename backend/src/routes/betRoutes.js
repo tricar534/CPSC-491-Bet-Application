@@ -17,10 +17,6 @@ router.get("/:id", authMiddleware, getBetById);
 // to create or join). Authenticate first, then check verification, then join.
 router.post("/:id/join", authMiddleware, requireVerifiedEmail, joinBet);
 
-// Joining requires a verified email, like creating a Bet (the spec requires verification
-// to create or join). Authenticate first, then check verification, then join.
-router.post("/:id/join", authMiddleware, requireVerifiedEmail, joinBet);
-
 // Editing a Bet's terms (SCRUM-36) also requires a verified email, like creating and joining.
 router.patch("/:id", authMiddleware, requireVerifiedEmail, updateBet);
 

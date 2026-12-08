@@ -1,4 +1,3 @@
-
 const {
     isValidBetSide,
     BET_STAKE_TYPE,
@@ -9,6 +8,9 @@ const betService = require("../services/betService");
 const { validateBetFields } = require("../validators/betValidation");
 const { BetJoinError, JOIN_ERROR } = require("../errors/betJoinError");
 const { BetEditError, EDIT_ERROR } = require("../errors/betEditError");
+
+function sendBadRequest(res, message) {
+    return res.status(400).json({error: "invalid_request", message});
 }
 
 
@@ -283,4 +285,4 @@ module.exports = {
     validateEditBetBody,
     EDITABLE_BET_FIELDS,
 };
-};
+

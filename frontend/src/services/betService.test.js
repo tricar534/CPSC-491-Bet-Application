@@ -1,12 +1,42 @@
 import { vi, describe, it, beforeEach, expect } from "vitest";
-import { apiPost, apiPatch } from "./apiClient";
-import { joinBet, updateBet } from "./betService";
+import { apiGet, apiPost, apiPatch } from "./apiClient";
+import { fetchMyBets, joinBet, updateBet } from "./betService";
 
 vi.mock("./apiClient", () => ({
     apiGet: vi.fn(),
     apiPost: vi.fn(),
     apiPatch: vi.fn(),
 }));
+
+describe("fetchMyBets", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    it("calls GET /bets/mine and returns the bets", async () => {
+        const bets = [{ id: "bet-1", title: "Test bet" }];
+        apiGet.mockResolvedValueOnce({ bets });
+
+        const result = await fetchMyBets();
+
+        expect(apiGet).toHaveBeenCalledWith("/bets/mine");
+        expect(result).toEqual(bets);
+    });
+
+    it("returns an empty list when the response has no bets", async () => {
+        apiGet.mockResolvedValueOnce({});
+
+        const result = await fetchMyBets();
+
+        expect(result).toEqual([]);
+    });
+
+    it("passes errors through so the page can show its error message", async () => {
+        apiGet.mockRejectedValueOnce(new Error("network error"));
+
+        await expect(fetchMyBets()).rejects.toThrow("network error");
+    });
+});
 
 describe("joinBet", () => {
     beforeEach(() => {
@@ -39,6 +69,7 @@ describe("joinBet", () => {
         await expect(joinBet("bet-1", { side: "A", termsAcknowledged: true })).rejects.toBe(error);
     });
 });
+
 describe("updateBet (SCRUM-36)", () => {
     beforeEach(() => {
         vi.clearAllMocks();

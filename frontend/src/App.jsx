@@ -9,8 +9,9 @@ import CreateBetPage from './pages/CreateBetPage';
 import BetDetailsPage from './pages/BetDetailsPage';
 import './App.css'
 import VerifyEmailPage from './pages/VerifyEmailPage';
+import RootRedirect from './pages/RootRedirect';
+import NotFoundPage from './pages/NotFoundPage';
 import EditBetPage from './pages/EditBetPage';
-
 
 function App() {
   return (
