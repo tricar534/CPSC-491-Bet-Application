@@ -1,43 +1,30 @@
-
-    
-  
-import {useState} from "react";
-import {useNavigate, Link} from "react-router-dom";
-import {loginUser} from "../services/authService";
-import { getFriendlyErrorMessage } from "../utils/authErrorMessages";
-import "./AuthPages.css";
-
-function LoginPage() {
-    const [email, setEmail] = useState("");
-    const [password, setPassword] = useState("");
-    const [showPassword, setShowPassword] = useState(true);
-    const [error, setError] = useState("");
-    const [loading, setLoading] = useState(false);
-    const navigate = useNavigate();
-
-    async function handleSubmit(event) {
-        event.preventDefault();
-        setError("");
-
-        if (!email) {
-            setError("Email is required.");
-            return;
-        }
-        if (!password) {
-            setError("Password is required.");
             return;
         }
 
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            setError("Please enter a valid email address.");
+        if (password !== confirmPassword) {
+            setError("Passwords do not match.");
+            return;
+        }
+        if (password.length < 6) {
+            setError("Password must be at least 6 characters.");
             return;
         }
 
         setLoading(true);
         try {
-            await loginUser(email, password);
-            navigate("/home");
+            // Firebase automatically signs in a newly registered user, so by the time this resolves,
+            // the user is already authenticated. Send the verification email, then go
+            // straight to /verify-email (not /home first, which would briefly mount Home).
+            const user = await registerUser(email,password);
+            let verificationEmailFailed = false;
+            try {
+                await sendVerificationEmail(user);
+            } catch {
+                verificationEmailFailed = true;
+            }
+            navigate("/verify-email", {state: {verificationEmailFailed}});
         } catch (error) {
+            // error.code is Firebase's machine-readable error identifier...
             setError(getFriendlyErrorMessage(error.code));
         } finally {
             setLoading(false);
@@ -48,12 +35,12 @@ function LoginPage() {
         <div className="auth-page">
             <div className="auth-brand">
                 <span className="wordmark">Bet</span>
-                <h1>Casual wagers with people you trust.</h1>
-                <p>Log in to create, join, and track bets with friends.</p>
+                <h1>Join friends in casual, low-stakes wagers.</h1>
+                <p>Create an account to start creating and joining bets.</p>
             </div>
             <div className="auth-form-panel">
                 <div className="auth-card">
-                    <h2>Login</h2>
+                    <h2>Register</h2>
                     <form onSubmit={handleSubmit} noValidate>
                         {error && <p role="alert" className="alert-banner auth-alert">{error}</p>}
                         <div className="auth-field">
@@ -62,7 +49,7 @@ function LoginPage() {
                                 id="email"
                                 type="email"
                                 value={email}
-                                onChange={(e) => setEmail(e.target.value)}
+                                onChange={(e)=>setEmail(e.target.value)}
                                 required
                             />
                         </div>
@@ -87,12 +74,33 @@ function LoginPage() {
                                 </button>
                             </div>
                         </div>
+                        <div className="auth-field">
+                            <label htmlFor="confirmPassword">Confirm Password</label>
+                            <div className="password-wrapper">
+                                <input
+                                    id="confirmPassword"
+                                    type={showConfirmPassword ? "text" : "password"}
+                                    value={confirmPassword}
+                                    onChange={(e) => setConfirmPassword(e.target.value)}
+                                    required
+                                />
+                                <button
+                                    type="button"
+                                    className="password-toggle"
+                                    aria-label={showConfirmPassword ? "Hide confirmation password" : "Show confirmation password"}
+                                    aria-controls="confirmPassword"
+                                    onClick={() => setShowConfirmPassword((visible) => !visible)}
+                                >
+                                    {showConfirmPassword ? "Hide" : "Show"}
+                                </button>
+                            </div>
+                        </div>
                         <button type="submit" className="auth-submit" disabled={loading}>
-                            {loading ? "Logging in..." : "Log In"}
+                            {loading ? "Creating account..." : "Register"}
                         </button>
                     </form>
                     <p className="auth-footer">
-                        Don't have an account? <Link to="/register">Register</Link>
+                        Already have an account? <Link to="/login">Log in</Link>
                     </p>
                 </div>
             </div>
@@ -101,7 +109,6 @@ function LoginPage() {
 }
 
 
-
-export default LoginPage;
+export default RegisterPage;
 
 
