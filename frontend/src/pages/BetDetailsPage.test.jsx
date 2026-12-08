@@ -1,9 +1,9 @@
-import {vi, describe, it, beforeEach, expect} from "vitest";
-import {render, screen, fireEvent, act} from "@testing-library/react";
-import {MemoryRouter, Routes, Route, Link} from "react-router-dom";
-import {useAuth} from "../context/useAuth";
-import {apiGet, ApiError} from "../services/apiClient";
-import {joinBet} from "../services/betService";
+import { vi, describe, it, beforeEach, expect } from "vitest";
+import { render, screen, fireEvent, act } from "@testing-library/react";
+import { MemoryRouter, Routes, Route, Link } from "react-router-dom";
+import { useAuth } from "../context/useAuth";
+import { apiGet, ApiError } from "../services/apiClient";
+import { joinBet } from "../services/betService";
 import BetDetailsPage from "../pages/BetDetailsPage";
 
 vi.mock("../context/useAuth", () => ({
@@ -35,8 +35,8 @@ function renderBetDetailsPage(betId = "bet-1") {
     return render(
         <MemoryRouter initialEntries={[`/bets/${betId}`]}>
             <Routes>
-                <Route path="/bets/:betId" element={<BetDetailsPage/>}/>
-                <Route path="/login" element={<p>Login Page</p>}/>
+                <Route path="/bets/:betId" element={<BetDetailsPage />} />
+                <Route path="/login" element={<p>Login Page</p>} />
             </Routes>
         </MemoryRouter>
     );
@@ -62,7 +62,7 @@ describe("BetDetailsPage", () => {
     });
 
     it("shows a loading indicator while auth state is loading", () => {
-        useAuth.mockReturnValue({loading: true, isAuthenticated: false});
+        useAuth.mockReturnValue({ loading: true, isAuthenticated: false });
 
         renderBetDetailsPage();
 
@@ -71,7 +71,7 @@ describe("BetDetailsPage", () => {
     });
 
     it("redirects to /login when the user is not authenticated", () => {
-        useAuth.mockReturnValue({loading: false, isAuthenticated: false});
+        useAuth.mockReturnValue({ loading: false, isAuthenticated: false });
 
         renderBetDetailsPage();
 
@@ -81,7 +81,7 @@ describe("BetDetailsPage", () => {
 
     it("shows a loading indicator while the bet is being fetched", () => {
         useAuth.mockReturnValue(authenticatedUser);
-        apiGet.mockReturnValue(new Promise(() => {}));
+        apiGet.mockReturnValue(new Promise(() => { }));
 
         renderBetDetailsPage();
 
@@ -90,7 +90,7 @@ describe("BetDetailsPage", () => {
 
     it("requests the bet by id from the URL", async () => {
         useAuth.mockReturnValue(authenticatedUser);
-        apiGet.mockResolvedValue({bet: fakeBet()});
+        apiGet.mockResolvedValue({ bet: fakeBet() });
 
         renderBetDetailsPage("bet-42");
 
@@ -101,7 +101,7 @@ describe("BetDetailsPage", () => {
 
     it("shows a not-found message (not a generic error) on a 404", async () => {
         useAuth.mockReturnValue(authenticatedUser);
-        apiGet.mockRejectedValue(new ApiError(404, {error: "not_found"}));
+        apiGet.mockRejectedValue(new ApiError(404, { error: "not_found" }));
 
         renderBetDetailsPage();
 
@@ -111,8 +111,8 @@ describe("BetDetailsPage", () => {
 
     it("shows a generic error message on a non-404 API failure", async () => {
         useAuth.mockReturnValue(authenticatedUser);
-        apiGet.mockRejectedValue(new ApiError(500, {error: "server_error"}));
-        const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+        apiGet.mockRejectedValue(new ApiError(500, { error: "server_error" }));
+        const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => { });
 
         renderBetDetailsPage();
 
@@ -124,7 +124,7 @@ describe("BetDetailsPage", () => {
 
     it("renders every field from the acceptance criteria for a loaded bet", async () => {
         useAuth.mockReturnValue(authenticatedUser);
-        apiGet.mockResolvedValue({bet: fakeBet()});
+        apiGet.mockResolvedValue({ bet: fakeBet() });
 
         renderBetDetailsPage();
 
@@ -138,7 +138,7 @@ describe("BetDetailsPage", () => {
 
     it("renders 'Unknown' for the creator when creatorDisplayName is null", async () => {
         useAuth.mockReturnValue(authenticatedUser);
-        apiGet.mockResolvedValue({bet: fakeBet({creatorDisplayName: null})});
+        apiGet.mockResolvedValue({ bet: fakeBet({ creatorDisplayName: null }) });
 
         renderBetDetailsPage();
 
@@ -148,8 +148,8 @@ describe("BetDetailsPage", () => {
 });
 
 describe("BetDetailsPage: outcomes and joining (SCRUM-88)", () => {
-    const viewer = {loading: false, isAuthenticated: true, uid: "viewer-uid", emailVerified: true};
- 
+    const viewer = { loading: false, isAuthenticated: true, uid: "viewer-uid", emailVerified: true };
+
     function joinableBet(overrides = {}) {
         return fakeBet({
             visibility: "public",
@@ -161,80 +161,95 @@ describe("BetDetailsPage: outcomes and joining (SCRUM-88)", () => {
             ...overrides,
         });
     }
- 
+
     beforeEach(() => {
         vi.clearAllMocks();
         useAuth.mockReturnValue(viewer);
     });
- 
+
     it("shows both outcomes and the participant count", async () => {
-        apiGet.mockResolvedValue({bet: joinableBet(), viewerParticipation: null});
- 
+        apiGet.mockResolvedValue({ bet: joinableBet(), viewerParticipation: null });
+
         renderBetDetailsPage();
- 
+
         expect(await screen.findByText("Outcome A")).toBeInTheDocument();
-        expect(screen.getByText("Rain", {selector: "dd"})).toBeInTheDocument();
-        expect(screen.getByText("No rain", {selector: "dd"})).toBeInTheDocument();
+        expect(screen.getByText("Rain", { selector: "dd" })).toBeInTheDocument();
+        expect(screen.getByText("No rain", { selector: "dd" })).toBeInTheDocument();
         expect(screen.getByText("Participants")).toBeInTheDocument();
-        expect(screen.getByText("1", {selector: "dd"})).toBeInTheDocument();
+        expect(screen.getByText("1", { selector: "dd" })).toBeInTheDocument();
     });
- 
+
     it("shows the side the user already joined when the page loads", async () => {
         apiGet.mockResolvedValue({
-            bet: joinableBet({participantCount: 2}),
-            viewerParticipation: {side: "B", role: "participant"},
+            bet: joinableBet({ participantCount: 2 }),
+            viewerParticipation: { side: "B", role: "participant" },
         });
- 
+
         renderBetDetailsPage();
- 
+
         expect(await screen.findByText(/You joined this Bet/)).toHaveTextContent("You joined this Bet and picked No rain.");
-        expect(screen.queryByRole("button", {name: "Join Bet"})).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Join Bet" })).not.toBeInTheDocument();
     });
- 
+
     it("updates the page from the join response after joining", async () => {
-        apiGet.mockResolvedValue({bet: joinableBet(), viewerParticipation: null});
+
+        apiGet
+            .mockResolvedValueOnce({
+                bet: joinableBet(),
+                viewerParticipation: null,
+            })
+            .mockResolvedValueOnce({
+                bet: joinableBet({ participantCount: 2 }),
+                viewerParticipation: { side: "A", role: "participant" },
+                participants: [
+                    { side: "A", displayName: null },
+                    { side: "A", displayName: null },
+                ],
+            });
         joinBet.mockResolvedValue({
             message: "Joined bet successfully.",
-            bet: joinableBet({participantCount: 2}),
-            viewerParticipation: {side: "A", role: "participant"},
+            bet: joinableBet({ participantCount: 2 }),
+            viewerParticipation: { side: "A", role: "participant" },
         });
- 
+
         renderBetDetailsPage();
         fireEvent.click(await screen.findByLabelText("Rain"));
         fireEvent.click(screen.getByLabelText("I understand and agree to the terms of this Bet."));
-        fireEvent.click(screen.getByRole("button", {name: "Join Bet"}));
- 
+        fireEvent.click(screen.getByRole("button", { name: "Join Bet" }));
+
         expect(await screen.findByText(/You joined this Bet/)).toHaveTextContent("You joined this Bet and picked Rain.");
-        expect(screen.getByText("2", {selector: "dd"})).toBeInTheDocument();
-        // The join response already has the updated Bet, so the page doesn't load it again.
-        expect(apiGet).toHaveBeenCalledTimes(1);
+        expect(screen.getByText("2", { selector: "dd" })).toBeInTheDocument();
+
+        // SCRUM-118: Refresh Bet Details after joining to load the participant list.
+        expect(apiGet).toHaveBeenCalledTimes(2);
+
     });
- 
+
     it("doesn't show the Join section when the Bet fails to load", async () => {
-        apiGet.mockRejectedValue(new ApiError(404, {error: "not_found"}));
- 
+        apiGet.mockRejectedValue(new ApiError(404, { error: "not_found" }));
+
         renderBetDetailsPage();
- 
+
         expect(await screen.findByText("This bet doesn't exist.")).toBeInTheDocument();
-        expect(screen.queryByRole("button", {name: "Join Bet"})).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Join Bet" })).not.toBeInTheDocument();
     });
 
     it("reloads the Bet and shows the user's side when they already joined", async () => {
         apiGet
-            .mockResolvedValueOnce({bet: joinableBet(), viewerParticipation: null})
+            .mockResolvedValueOnce({ bet: joinableBet(), viewerParticipation: null })
             .mockResolvedValueOnce({
-                bet: joinableBet({participantCount: 2}),
-                viewerParticipation: {side: "B", role: "participant"},
+                bet: joinableBet({ participantCount: 2 }),
+                viewerParticipation: { side: "B", role: "participant" },
             });
-        joinBet.mockRejectedValue(new ApiError(409, {error: "already_joined"}));
+        joinBet.mockRejectedValue(new ApiError(409, { error: "already_joined" }));
 
         renderBetDetailsPage();
         fireEvent.click(await screen.findByLabelText("No rain"));
         fireEvent.click(screen.getByLabelText("I understand and agree to the terms of this Bet."));
-        fireEvent.click(screen.getByRole("button", {name: "Join Bet"}));
+        fireEvent.click(screen.getByRole("button", { name: "Join Bet" }));
 
         expect(await screen.findByText(/You joined this Bet/)).toHaveTextContent("You joined this Bet and picked No rain.");
-        expect(screen.getByText("2", {selector: "dd"})).toBeInTheDocument();
+        expect(screen.getByText("2", { selector: "dd" })).toBeInTheDocument();
         expect(apiGet).toHaveBeenCalledTimes(2);
         expect(apiGet).toHaveBeenLastCalledWith("/bets/bet-1");
         // It reloads quietly, without the loading screen.
@@ -242,12 +257,12 @@ describe("BetDetailsPage: outcomes and joining (SCRUM-88)", () => {
     });
 
     it("ignores a slow join response after the user moves to another Bet", async () => {
-        const betOne = joinableBet({id: "bet-1", title: "Will it rain on Friday?"});
-        const betTwo = joinableBet({id: "bet-2", title: "Will it snow on Saturday?"});
+        const betOne = joinableBet({ id: "bet-1", title: "Will it rain on Friday?" });
+        const betTwo = joinableBet({ id: "bet-2", title: "Will it snow on Saturday?" });
         apiGet.mockImplementation((path) => Promise.resolve(
             path === "/bets/bet-2"
-                ? {bet: betTwo, viewerParticipation: null}
-                : {bet: betOne, viewerParticipation: null}
+                ? { bet: betTwo, viewerParticipation: null }
+                : { bet: betOne, viewerParticipation: null }
         ));
         let finishJoin;
         joinBet.mockReturnValue(new Promise((resolve) => { finishJoin = resolve; }));
@@ -257,7 +272,7 @@ describe("BetDetailsPage: outcomes and joining (SCRUM-88)", () => {
                 <Routes>
                     <Route
                         path="/bets/:betId"
-                        element={<><BetDetailsPage/><Link to="/bets/bet-2">Go to Bet 2</Link></>}
+                        element={<><BetDetailsPage /><Link to="/bets/bet-2">Go to Bet 2</Link></>}
                     />
                 </Routes>
             </MemoryRouter>
@@ -266,32 +281,32 @@ describe("BetDetailsPage: outcomes and joining (SCRUM-88)", () => {
         // Join Bet 1, then move to Bet 2 before the join finishes.
         fireEvent.click(await screen.findByLabelText("Rain"));
         fireEvent.click(screen.getByLabelText("I understand and agree to the terms of this Bet."));
-        fireEvent.click(screen.getByRole("button", {name: "Join Bet"}));
-        fireEvent.click(screen.getByRole("link", {name: "Go to Bet 2"}));
-        expect(await screen.findByRole("heading", {name: "Will it snow on Saturday?"})).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Join Bet" }));
+        fireEvent.click(screen.getByRole("link", { name: "Go to Bet 2" }));
+        expect(await screen.findByRole("heading", { name: "Will it snow on Saturday?" })).toBeInTheDocument();
 
         // Bet 1's join finishes late.
         await act(async () => {
             finishJoin({
                 message: "Joined bet successfully.",
-                bet: joinableBet({id: "bet-1", title: "Will it rain on Friday?", participantCount: 2}),
-                viewerParticipation: {side: "A", role: "participant"},
+                bet: joinableBet({ id: "bet-1", title: "Will it rain on Friday?", participantCount: 2 }),
+                viewerParticipation: { side: "A", role: "participant" },
             });
         });
 
         // The page still shows Bet 2, not joined, with a fresh form.
-        expect(screen.getByRole("heading", {name: "Will it snow on Saturday?"})).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "Will it snow on Saturday?" })).toBeInTheDocument();
         expect(screen.queryByText(/You joined this Bet/)).not.toBeInTheDocument();
         expect(screen.getByLabelText("Rain")).not.toBeChecked();
         expect(screen.getByLabelText("I understand and agree to the terms of this Bet.")).not.toBeChecked();
-        expect(screen.getByRole("button", {name: "Join Bet"})).toBeDisabled();
+        expect(screen.getByRole("button", { name: "Join Bet" })).toBeDisabled();
     });
 });
 
 describe("BetDetailsPage: field fallbacks and navigation", () => {
     // The <dd> value next to a <dt> label, so each check looks at the right row.
     function detailValue(label) {
-        return screen.getByText(label, {selector: "dt"}).nextElementSibling;
+        return screen.getByText(label, { selector: "dt" }).nextElementSibling;
     }
 
     beforeEach(() => {
@@ -300,7 +315,7 @@ describe("BetDetailsPage: field fallbacks and navigation", () => {
     });
 
     it("shows 'No description' when the description is empty", async () => {
-        apiGet.mockResolvedValue({bet: fakeBet({description: ""})});
+        apiGet.mockResolvedValue({ bet: fakeBet({ description: "" }) });
 
         renderBetDetailsPage();
 
@@ -310,7 +325,7 @@ describe("BetDetailsPage: field fallbacks and navigation", () => {
 
     it("shows a readable date for a valid deadline", async () => {
         const deadline = "2026-06-15T12:00:00.000Z";
-        apiGet.mockResolvedValue({bet: fakeBet({deadline})});
+        apiGet.mockResolvedValue({ bet: fakeBet({ deadline }) });
 
         renderBetDetailsPage();
 
@@ -332,7 +347,7 @@ describe("BetDetailsPage: field fallbacks and navigation", () => {
         ["empty", ""],
         ["invalid", "not-a-date"],
     ])("shows 'No deadline' when the deadline is %s", async (_label, deadline) => {
-        apiGet.mockResolvedValue({bet: fakeBet({deadline})});
+        apiGet.mockResolvedValue({ bet: fakeBet({ deadline }) });
 
         renderBetDetailsPage();
 
@@ -346,7 +361,7 @@ describe("BetDetailsPage: field fallbacks and navigation", () => {
         ["community-vote", "community-vote"],
         [undefined, "Unknown"],
     ])("shows the resolution method %s as '%s'", async (resolutionMethod, expected) => {
-        apiGet.mockResolvedValue({bet: fakeBet({resolutionMethod})});
+        apiGet.mockResolvedValue({ bet: fakeBet({ resolutionMethod }) });
 
         renderBetDetailsPage();
 
@@ -355,7 +370,7 @@ describe("BetDetailsPage: field fallbacks and navigation", () => {
     });
 
     it("shows 0 participants when participantCount is missing", async () => {
-        apiGet.mockResolvedValue({bet: fakeBet({participantCount: undefined})});
+        apiGet.mockResolvedValue({ bet: fakeBet({ participantCount: undefined }) });
 
         renderBetDetailsPage();
 
@@ -364,7 +379,7 @@ describe("BetDetailsPage: field fallbacks and navigation", () => {
     });
 
     it("shows 'Side A' and 'Side B' when the outcome text is missing", async () => {
-        apiGet.mockResolvedValue({bet: fakeBet({outcomeA: undefined, outcomeB: ""})});
+        apiGet.mockResolvedValue({ bet: fakeBet({ outcomeA: undefined, outcomeB: "" }) });
 
         renderBetDetailsPage();
 
@@ -374,28 +389,28 @@ describe("BetDetailsPage: field fallbacks and navigation", () => {
     });
 
     it("has a Back to Home link to /home", async () => {
-        apiGet.mockResolvedValue({bet: fakeBet()});
+        apiGet.mockResolvedValue({ bet: fakeBet() });
 
         renderBetDetailsPage();
 
         await screen.findByText("Will the Dodgers win on Friday?");
-        expect(screen.getByRole("link", {name: "Back to Home"})).toHaveAttribute("href", "/home");
+        expect(screen.getByRole("link", { name: "Back to Home" })).toHaveAttribute("href", "/home");
     });
 
     it("has a Back to Home link to /home on the not-found page", async () => {
-        apiGet.mockRejectedValue(new ApiError(404, {error: "not_found"}));
+        apiGet.mockRejectedValue(new ApiError(404, { error: "not_found" }));
 
         renderBetDetailsPage();
 
         await screen.findByText("This bet doesn't exist.");
-        expect(screen.getByRole("link", {name: "Back to Home"})).toHaveAttribute("href", "/home");
+        expect(screen.getByRole("link", { name: "Back to Home" })).toHaveAttribute("href", "/home");
     });
 
     it("clears the not-found message when moving from a missing Bet to a real one", async () => {
         apiGet.mockImplementation((path) => (
             path === "/bets/bet-2"
-                ? Promise.resolve({bet: fakeBet({id: "bet-2", title: "Will it snow on Saturday?"})})
-                : Promise.reject(new ApiError(404, {error: "not_found"}))
+                ? Promise.resolve({ bet: fakeBet({ id: "bet-2", title: "Will it snow on Saturday?" }) })
+                : Promise.reject(new ApiError(404, { error: "not_found" }))
         ));
 
         render(
@@ -403,7 +418,7 @@ describe("BetDetailsPage: field fallbacks and navigation", () => {
                 <Routes>
                     <Route
                         path="/bets/:betId"
-                        element={<><BetDetailsPage/><Link to="/bets/bet-2">Go to Bet 2</Link></>}
+                        element={<><BetDetailsPage /><Link to="/bets/bet-2">Go to Bet 2</Link></>}
                     />
                 </Routes>
             </MemoryRouter>
@@ -411,9 +426,9 @@ describe("BetDetailsPage: field fallbacks and navigation", () => {
 
         expect(await screen.findByText("This bet doesn't exist.")).toBeInTheDocument();
 
-        fireEvent.click(screen.getByRole("link", {name: "Go to Bet 2"}));
+        fireEvent.click(screen.getByRole("link", { name: "Go to Bet 2" }));
 
-        expect(await screen.findByRole("heading", {name: "Will it snow on Saturday?"})).toBeInTheDocument();
+        expect(await screen.findByRole("heading", { name: "Will it snow on Saturday?" })).toBeInTheDocument();
         expect(screen.queryByText("This bet doesn't exist.")).not.toBeInTheDocument();
         expect(apiGet).toHaveBeenCalledWith("/bets/missing-bet");
         expect(apiGet).toHaveBeenLastCalledWith("/bets/bet-2");

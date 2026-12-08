@@ -38,7 +38,15 @@ function mockBetRef(betId) {
         betId,
         // Used by the getBetById re-read after the transaction, outside the transaction.
         get: async () => mockSnapshot(betId, mockState.bets[betId]),
-        collection: () => ({ doc: (uid) => mockParticipantRef(betId, uid) }),
+
+        collection: () => ({
+            doc: (uid) => mockParticipantRef(betId, uid),
+            get: async () => ({
+                docs: Object.entries(mockState.participants[betId] ?? {}).map(
+                    ([uid, data]) => mockSnapshot(uid, data)
+                ),
+            }),
+        }),
     };
 }
 
@@ -245,17 +253,19 @@ describe("POST /api/bets/:id/join (join and auto-activation integration)", () =>
             expect(res.status).toBe(200);
             expect(res.body).toEqual({
                 message: "Joined bet successfully.",
+
                 bet: expect.objectContaining({
                     id: BET_ID,
                     status: "active",
                     participantCount: 2,
                     sideACount: 1,
                     sideBCount: 1,
-                    participantUids: [CREATOR_UID, JOINER_UID],
                     creatorDisplayName: "Bet Creator",
                 }),
+
                 viewerParticipation: { side: "B", role: "participant" },
             });
+            expect(res.body.bet.participantUids).toBeUndefined();
 
             // The join and the activation are one write, inside one transaction.
             expect(mockRunTransaction).toHaveBeenCalledTimes(1);
@@ -363,7 +373,7 @@ describe("POST /api/bets/:id/join (join and auto-activation integration)", () =>
     describe("server errors", () => {
         it("returns 500 without leaking details when the transaction fails", async () => {
             mockRunTransaction.mockRejectedValue(new Error("Firestore unavailable"));
-            const consoleSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+            const consoleSpy = jest.spyOn(console, "error").mockImplementation(() => { });
 
             const res = await joinAs({ side: "B", termsAcknowledged: true });
 

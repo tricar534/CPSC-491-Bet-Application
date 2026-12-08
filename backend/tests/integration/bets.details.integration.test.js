@@ -14,18 +14,19 @@
  * fake doesn't need transactions or writes.
  */
 
-const {Timestamp} = require("firebase-admin/firestore");
+const { Timestamp } = require("firebase-admin/firestore");
 
 // in-memory Firestore, reset before each test: Bets by id, and each Bet's participants by uid.
-const mockState = {  bets: {}, participants: {}};
+const mockState = { bets: {}, participants: {} };
 
 // Every Bet read and participant read goes through these , so tests can check which reads happened.
 const mockBetGet = jest.fn();
 const mockParticipantGet = jest.fn();
 
 function mockSnapshot(id, data) {
-    return { id, exists: data !== undefined, data: () => data};
+    return { id, exists: data !== undefined, data: () => data };
 }
+
 
 jest.mock("../../src/config/firebaseAdmin", () => ({
     auth: {
@@ -37,12 +38,16 @@ jest.mock("../../src/config/firebaseAdmin", () => ({
             doc: (betId) => ({
                 get: () => mockBetGet(betId),
                 collection: () => ({
-                    doc: (uid) => ({ get: () => mockParticipantGet(betId, uid) }),
+                    doc: (uid) => ({
+                        get: () => mockParticipantGet(betId, uid),
+                    }),
+                    get: async () => ({ docs: [] }),
                 }),
             }),
         }),
     },
 }));
+
 
 const request = require("supertest");
 const app = require("../../src/app");
@@ -204,7 +209,7 @@ describe("GET /api/bets/:id (Bet Details integration)", () => {
     describe("creator display name", () => {
         it("returns null and still succeeds when the display name lookup fails", async () => {
             auth.getUser.mockRejectedValue(new Error("auth/user-not-found"));
-            const consoleSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+            const consoleSpy = jest.spyOn(console, "error").mockImplementation(() => { });
 
             const res = await getBet();
 
@@ -259,7 +264,7 @@ describe("GET /api/bets/:id (Bet Details integration)", () => {
     describe("server errors", () => {
         it("returns 500 without leaking details when the Bet read fails", async () => {
             mockBetGet.mockRejectedValue(new Error("Firestore unavailable"));
-            const consoleSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+            const consoleSpy = jest.spyOn(console, "error").mockImplementation(() => { });
 
             const res = await getBet();
 
