@@ -1,13 +1,16 @@
+
+    
+  
 import {useState} from "react";
 import {useNavigate, Link} from "react-router-dom";
-import {registerUser, sendVerificationEmail} from "../services/authService";
+import {loginUser} from "../services/authService";
 import { getFriendlyErrorMessage } from "../utils/authErrorMessages";
 import "./AuthPages.css";
 
-function RegisterPage() {
+function LoginPage() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
-    const [confirmPassword, setConfirmPassword] = useState("");
+    const [showPassword, setShowPassword] = useState(true);
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
     const navigate = useNavigate();
@@ -20,7 +23,6 @@ function RegisterPage() {
             setError("Email is required.");
             return;
         }
-
         if (!password) {
             setError("Password is required.");
             return;
@@ -31,30 +33,11 @@ function RegisterPage() {
             return;
         }
 
-        if (password !== confirmPassword) {
-            setError("Passwords do not match.");
-            return;
-        }
-        if (password.length < 6) {
-            setError("Password must be at least 6 characters.");
-            return;
-        }
-
         setLoading(true);
         try {
-            // Firebase automatically signs in a newly registered user, so by the time this resolves,
-            // the user is already authenticated. Send the verification email, then go
-            // straight to /verify-email (not /home first, which would briefly mount Home).
-            const user = await registerUser(email,password);
-            let verificationEmailFailed = false;
-            try {
-                await sendVerificationEmail(user);
-            } catch {
-                verificationEmailFailed = true;
-            }
-            navigate("/verify-email", {state: {verificationEmailFailed}});
+            await loginUser(email, password);
+            navigate("/home");
         } catch (error) {
-            // error.code is Firebase's machine-readable error identifier...
             setError(getFriendlyErrorMessage(error.code));
         } finally {
             setLoading(false);
@@ -65,12 +48,12 @@ function RegisterPage() {
         <div className="auth-page">
             <div className="auth-brand">
                 <span className="wordmark">Bet</span>
-                <h1>Join friends in casual, low-stakes wagers.</h1>
-                <p>Create an account to start creating and joining bets.</p>
+                <h1>Casual wagers with people you trust.</h1>
+                <p>Log in to create, join, and track bets with friends.</p>
             </div>
             <div className="auth-form-panel">
                 <div className="auth-card">
-                    <h2>Register</h2>
+                    <h2>Login</h2>
                     <form onSubmit={handleSubmit} noValidate>
                         {error && <p role="alert" className="alert-banner auth-alert">{error}</p>}
                         <div className="auth-field">
@@ -79,36 +62,37 @@ function RegisterPage() {
                                 id="email"
                                 type="email"
                                 value={email}
-                                onChange={(e)=>setEmail(e.target.value)}
+                                onChange={(e) => setEmail(e.target.value)}
                                 required
                             />
                         </div>
                         <div className="auth-field">
                             <label htmlFor="password">Password</label>
-                            <input
-                                id="password"
-                                type="password"
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
-                                required
-                            />
-                        </div>
-                        <div className="auth-field">
-                            <label htmlFor="confirmPassword">Confirm Password</label>
-                            <input
-                                id="confirmPassword"
-                                type="password"
-                                value={confirmPassword}
-                                onChange={(e) => setConfirmPassword(e.target.value)}
-                                required
-                            />
+                            <div className="password-wrapper">
+                                <input
+                                    id="password"
+                                    type={showPassword ? "text" : "password"}
+                                    value={password}
+                                    onChange={(e) => setPassword(e.target.value)}
+                                    required
+                                />
+                                <button
+                                    type="button"
+                                    className="password-toggle"
+                                    aria-label={showPassword ? "Hide password" : "Show password"}
+                                    aria-controls="password"
+                                    onClick={() => setShowPassword((visible) => !visible)}
+                                >
+                                    {showPassword ? "Hide" : "Show"}
+                                </button>
+                            </div>
                         </div>
                         <button type="submit" className="auth-submit" disabled={loading}>
-                            {loading ? "Creating account..." : "Register"}
+                            {loading ? "Logging in..." : "Log In"}
                         </button>
                     </form>
                     <p className="auth-footer">
-                        Already have an account? <Link to="/login">Log in</Link>
+                        Don't have an account? <Link to="/register">Register</Link>
                     </p>
                 </div>
             </div>
@@ -117,4 +101,7 @@ function RegisterPage() {
 }
 
 
-export default RegisterPage;
+
+export default LoginPage;
+
+
