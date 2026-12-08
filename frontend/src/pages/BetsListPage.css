@@ -1,3 +1,4 @@
+
 /* Space the navigation button below the heading. */
 .public-bets-navigation {
     margin: 16px 0 24px;
@@ -13,4 +14,44 @@
 .public-bets-table td {
     padding: 4px 8px;
     text-align: left;
+}
+
+/* Public Bets search controls (SCRUM-116). */
+.public-bets-search {
+    margin: 0 0 20px;
+    max-width: 600px;
+}
+
+.public-bets-search label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 600;
+}
+
+.public-bets-search-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.public-bets-search-controls input {
+    flex: 1;
+    min-width: 180px;
+    padding: 10px 12px;
+    border: 1px solid #555;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+}
+
+.public-bets-search-controls input:focus-visible {
+    outline: 2px solid #6366f1;
+    outline-offset: 2px;
+}
+
+.public-bets-search-count {
+    margin-top: 8px;
+    font-size: 0.875rem;
 }

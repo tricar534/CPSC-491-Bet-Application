@@ -232,3 +232,235 @@ describe("BetsListPage: bet links and auth", () => {
     });
 
 });
+
+describe("BetsListPage: search functionality (SCRUM-116)", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+
+        useAuth.mockReturnValue({
+            loading: false,
+            isAuthenticated: true,
+        });
+
+        fetchPublicBets.mockResolvedValue([
+            fakeBet({
+                id: "bet-1",
+                title: "Will the Dodgers win on Friday?",
+            }),
+            fakeBet({
+                id: "bet-2",
+                title: "Will it rain tomorrow?",
+            }),
+            fakeBet({
+                id: "bet-3",
+                title: "Will the Dodgers win next week?",
+            }),
+        ]);
+    });
+
+    it("filters public bets by partial title", async () => {
+        renderPage();
+
+        const search = await screen.findByRole("searchbox", {
+            name: "Search public bets",
+        });
+
+        fireEvent.change(search, {
+            target: { value: "Dodgers" },
+        });
+
+        expect(
+            screen.getByRole("link", {
+                name: "Will the Dodgers win on Friday?",
+            })
+        ).toBeInTheDocument();
+
+        expect(
+            screen.getByRole("link", {
+                name: "Will the Dodgers win next week?",
+            })
+        ).toBeInTheDocument();
+
+        expect(
+            screen.queryByRole("link", {
+                name: "Will it rain tomorrow?",
+            })
+        ).not.toBeInTheDocument();
+
+        expect(screen.getByRole("status")).toHaveTextContent(
+            "Showing 2 of 3 public bets"
+        );
+    });
+
+    it("matches titles regardless of letter case", async () => {
+        renderPage();
+
+        const search = await screen.findByRole("searchbox", {
+            name: "Search public bets",
+        });
+
+        fireEvent.change(search, {
+            target: { value: "RAIN" },
+        });
+
+        expect(
+            screen.getByRole("link", {
+                name: "Will it rain tomorrow?",
+            })
+        ).toBeInTheDocument();
+
+        expect(screen.getByRole("status")).toHaveTextContent(
+            "Showing 1 of 3 public bets"
+        );
+    });
+
+    it("ignores leading and trailing search whitespace", async () => {
+        renderPage();
+
+        const search = await screen.findByRole("searchbox", {
+            name: "Search public bets",
+        });
+
+        fireEvent.change(search, {
+            target: { value: "  rain  " },
+        });
+
+        expect(
+            screen.getByRole("link", {
+                name: "Will it rain tomorrow?",
+            })
+        ).toBeInTheDocument();
+
+        expect(screen.getByRole("status")).toHaveTextContent(
+            "Showing 1 of 3 public bets"
+        );
+    });
+
+    it("shows a distinct message when no bets match", async () => {
+        renderPage();
+
+        const search = await screen.findByRole("searchbox", {
+            name: "Search public bets",
+        });
+
+        fireEvent.change(search, {
+            target: { value: "nonexistent bet" },
+        });
+
+        expect(
+            screen.getByText("No public bets match your search.")
+        ).toBeInTheDocument();
+
+        expect(
+            screen.queryByText("No public bets yet.")
+        ).not.toBeInTheDocument();
+
+        expect(screen.queryByRole("table")).not.toBeInTheDocument();
+
+        expect(screen.getByRole("status")).toHaveTextContent(
+            "Showing 0 of 3 public bets"
+        );
+    });
+
+    it("restores the full list when the search is cleared", async () => {
+        renderPage();
+
+        const search = await screen.findByRole("searchbox", {
+            name: "Search public bets",
+        });
+
+        fireEvent.change(search, {
+            target: { value: "rain" },
+        });
+
+        fireEvent.click(
+            screen.getByRole("button", { name: "Clear search" })
+        );
+
+        expect(search).toHaveValue("");
+
+        expect(
+            screen.getByRole("link", {
+                name: "Will the Dodgers win on Friday?",
+            })
+        ).toBeInTheDocument();
+
+        expect(
+            screen.getByRole("link", {
+                name: "Will it rain tomorrow?",
+            })
+        ).toBeInTheDocument();
+
+        expect(
+            screen.getByRole("link", {
+                name: "Will the Dodgers win next week?",
+            })
+        ).toBeInTheDocument();
+
+        expect(screen.getByRole("status")).toHaveTextContent(
+            "Showing 3 of 3 public bets"
+        );
+    });
+
+    it("preserves Bet Details navigation after filtering", async () => {
+        function BetRoute() {
+            const { betId } = useParams();
+            return <p>Bet page for {betId}</p>;
+        }
+
+        render(
+            <MemoryRouter initialEntries={["/bets"]}>
+                <Routes>
+                    <Route
+                        path="/bets"
+                        element={<BetsListPage />}
+                    />
+                    <Route
+                        path="/bets/:betId"
+                        element={<BetRoute />}
+                    />
+                </Routes>
+            </MemoryRouter>
+        );
+
+        const search = await screen.findByRole("searchbox", {
+            name: "Search public bets",
+        });
+
+        fireEvent.change(search, {
+            target: { value: "rain" },
+        });
+
+        fireEvent.click(
+            screen.getByRole("link", {
+                name: "Will it rain tomorrow?",
+            })
+        );
+
+        expect(
+            await screen.findByText("Bet page for bet-2")
+        ).toBeInTheDocument();
+    });
+
+    it("does not make additional API requests while searching", async () => {
+        renderPage();
+
+        const search = await screen.findByRole("searchbox", {
+            name: "Search public bets",
+        });
+
+        fireEvent.change(search, {
+            target: { value: "Dodgers" },
+        });
+
+        fireEvent.change(search, {
+            target: { value: "rain" },
+        });
+
+        fireEvent.click(
+            screen.getByRole("button", { name: "Clear search" })
+        );
+
+        expect(fetchPublicBets).toHaveBeenCalledTimes(1);
+    });
+});
