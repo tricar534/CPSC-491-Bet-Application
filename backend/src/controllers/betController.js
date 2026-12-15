@@ -12,7 +12,7 @@ const betService = require("../services/betService");
 const { BetJoinError, JOIN_ERROR } = require("../errors/betJoinError");
 
 function sendBadRequest(res, message) {
-    return res.status(400).json({error: "invalid_request", message});
+    return res.status(400).json({ error: "invalid_request", message });
 }
 
 function isBlankString(value) {
@@ -41,11 +41,11 @@ function parseDate(value) {
 
 function validateCreateBetBody(body) {
     if (isBlankString(body.title)) {
-        return {valid: false, message: "title is required."};
+        return { valid: false, message: "title is required." };
     }
 
     if (isBlankString(body.description)) {
-        return { valid: false, message: "description is required."};
+        return { valid: false, message: "description is required." };
     }
 
     if (isBlankString(body.outcomeA)) {
@@ -61,7 +61,7 @@ function validateCreateBetBody(body) {
     }
 
     if (!isValidVisibility(body.visibility)) {
-        return {valid: false, message: "visibility must be \"public\" or \"private\"."};
+        return { valid: false, message: "visibility must be \"public\" or \"private\"." };
     }
 
     if (!isValidResolutionMethod(body.resolutionMethod)) {
@@ -78,11 +78,11 @@ function validateCreateBetBody(body) {
     const parsedDeadline = parseDate(body.deadline);
 
     if (!parsedDeadline) {
-        return { valid: false, message: "deadline must be a valid date."};
+        return { valid: false, message: "deadline must be a valid date." };
     }
 
     if (parsedDeadline.getTime() <= Date.now()) {
-        return { valid: false, message: "deadline must be in the future."};
+        return { valid: false, message: "deadline must be in the future." };
     }
 
     if (isBlankString(body.outcomeDeadline)) {
@@ -200,7 +200,7 @@ async function createBet(req, res) {
 async function listMyBets(req, res) {
     try {
         const bets = await betService.getBetsByCreator(req.user.uid);
- 
+
         return res.status(200).json({ bets });
     } catch (error) {
         console.error("[betController] Failed to list the user's bets: ", error);
@@ -210,13 +210,13 @@ async function listMyBets(req, res) {
         });
     }
 }
- 
+
 // GET /api/bets/public - requires authMiddleware to have already run.
 // Returns every Bet marked as public, regardless of who created it.
 async function listPublicBets(req, res) {
     try {
         const bets = await betService.listPublicBets();
- 
+
         return res.status(200).json({ bets });
     } catch (error) {
         console.error("[betController] Failed to list public bets: ", error);
@@ -245,9 +245,27 @@ async function getBetById(req, res) {
 
         // The current user's side and role if they've joined, or null. Lets the Bet Details
         // page show "You joined on ..." and hide the Join section, even after a refresh.
-        const viewerParticipation = await betService.getViewerParticipation(req.params.id, req.user.uid);
- 
-        return res.status(200).json({ bet, viewerParticipation });
+
+        const viewerParticipation = await betService.getViewerParticipation(
+            req.params.id,
+            req.user.uid
+        );
+
+        // Only someone who created or joined this bet can see participant names.
+        const participants = viewerParticipation
+            ? await betService.getBetParticipantDisplayList(req.params.id)
+            : undefined;
+
+        // Don't expose the array of Firebase participant user IDs.
+        const safeBet = { ...bet };
+        delete safeBet.participantUids;
+
+        return res.status(200).json({
+            bet: safeBet,
+            viewerParticipation,
+            ...(viewerParticipation ? { participants } : {}),
+        });
+
     } catch (error) {
         console.error("[betController] Failed to load bet: ", error);
         return res.status(500).json({
@@ -259,17 +277,33 @@ async function getBetById(req, res) {
 
 // Validates the POST /api/bets/:id/join body. Values must match exactly, like Create Bet:
 // "a", "B ", "true", and 1 are all rejected.
+
 function validateJoinBetBody(body) {
     if (!isValidBetSide(body.side)) {
         return { valid: false, message: "side must be \"A\" or \"B\"." };
     }
- 
+
     if (body.termsAcknowledged !== true) {
-        return { valid: false, message: "termsAcknowledged must be true to join a bet." };
+        return {
+            valid: false,
+            message: "termsAcknowledged must be true to join a bet."
+        };
     }
- 
+
+    // Sharing a display name is optional, but must be an actual boolean.
+    if (
+        body.shareDisplayName !== undefined &&
+        typeof body.shareDisplayName !== "boolean"
+    ) {
+        return {
+            valid: false,
+            message: "shareDisplayName must be a boolean."
+        };
+    }
+
     return { valid: true };
 }
+
 
 const JOIN_ERROR_STATUS = Object.freeze({
     [JOIN_ERROR.NOT_FOUND]: 404,
@@ -287,15 +321,30 @@ async function joinBet(req, res) {
     if (!validation.valid) {
         return sendBadRequest(res, validation.message);
     }
- 
+
     try {
-        const bet = await betService.joinBet(req.params.id, req.user.uid, body.side);
- 
+
+        const bet = await betService.joinBet(
+            req.params.id,
+            req.user.uid,
+            body.side,
+            body.shareDisplayName === true
+        );
+
+        // SCRUM-118: Do not expose the list of Firebase participant UIDs
+        // in the Join Bet response.
+        const safeBet = { ...bet };
+        delete safeBet.participantUids;
+
         return res.status(200).json({
             message: "Joined bet successfully.",
-            bet,
-            viewerParticipation: { side: body.side, role: "participant" },
+            bet: safeBet,
+            viewerParticipation: {
+                side: body.side,
+                role: "participant",
+            },
         });
+
     } catch (error) {
         if (error instanceof BetJoinError) {
             return res.status(JOIN_ERROR_STATUS[error.code]).json({
@@ -303,7 +352,7 @@ async function joinBet(req, res) {
                 message: error.message,
             });
         }
- 
+
         console.error("[betController] Failed to join bet: ", error);
         return res.status(500).json({
             error: "server_error",

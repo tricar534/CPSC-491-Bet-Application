@@ -47,7 +47,12 @@ describe("joinBet", () => {
 
         await joinBet("bet-1", { side: "B", termsAcknowledged: true });
 
-        expect(apiPost).toHaveBeenCalledWith("/bets/bet-1/join", { side: "B", termsAcknowledged: true });
+
+        expect(apiPost).toHaveBeenCalledWith("/bets/bet-1/join", {
+            side: "B",
+            termsAcknowledged: true,
+            shareDisplayName: false,
+        });
     });
 
     it("returns the server's response", async () => {

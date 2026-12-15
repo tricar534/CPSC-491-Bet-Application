@@ -68,8 +68,7 @@ describe("joinBet controller", () => {
 
         await joinBet(joinReq({ side: "B", termsAcknowledged: true }), res);
 
-        expect(betService.joinBet).toHaveBeenCalledWith("bet-1", "joiner-uid", "B");
-        expect(res.statusCode).toBe(200);
+        expect(betService.joinBet).toHaveBeenCalledWith("bet-1", "joiner-uid", "B", false); expect(res.statusCode).toBe(200);
         expect(res.body).toEqual({
             message: "Joined bet successfully.",
             bet,
@@ -79,11 +78,11 @@ describe("joinBet controller", () => {
 
     it("ignores a status sent in the body, since only the server sets it", async () => {
         betService.joinBet.mockResolvedValue({ id: "bet-1" });
- 
+
         await joinBet(joinReq({ side: "B", termsAcknowledged: true, status: "active" }), res);
- 
+
         // The service only ever receives the Bet id, the token's uid, and the side.
-        expect(betService.joinBet).toHaveBeenCalledWith("bet-1", "joiner-uid", "B");
+        expect(betService.joinBet).toHaveBeenCalledWith("bet-1", "joiner-uid", "B", false);
     });
 
     it("ignores a spoofed uid in the body", async () => {
@@ -94,7 +93,7 @@ describe("joinBet controller", () => {
             res
         );
 
-        expect(betService.joinBet).toHaveBeenCalledWith("bet-1", "joiner-uid", "A");
+        expect(betService.joinBet).toHaveBeenCalledWith("bet-1", "joiner-uid", "A", false);
     });
 
     it("returns 400 and doesn't call the service for an invalid body", async () => {
@@ -128,7 +127,7 @@ describe("joinBet controller", () => {
 
     it("returns 500 without leaking details for an unexpected error", async () => {
         betService.joinBet.mockRejectedValue(new Error("Firestore unavailable"));
-        const consoleSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+        const consoleSpy = jest.spyOn(console, "error").mockImplementation(() => { });
 
         await joinBet(joinReq({ side: "A", termsAcknowledged: true }), res);
 

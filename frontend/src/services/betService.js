@@ -15,6 +15,18 @@ export async function fetchMyBets() {
 // Returns { message, bet, viewerParticipation }, where bet is the updated Bet re-read
 // by the server after joining. Errors are passed through as ApiError so the page can
 // show a different message for each status (403, 404, 409, and so on).
-export async function joinBet(betId, {side, termsAcknowledged}) {
-    return apiPost(`/bets/${encodeURIComponent(betId)}/join`, {side, termsAcknowledged});
+
+export async function joinBet(
+    betId,
+    { side, termsAcknowledged, shareDisplayName = false }
+) {
+    return apiPost(
+        `/bets/${encodeURIComponent(betId)}/join`,
+        {
+            side,
+            termsAcknowledged,
+            shareDisplayName,
+        }
+    );
 }
+

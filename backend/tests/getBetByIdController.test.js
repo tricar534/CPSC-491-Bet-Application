@@ -1,7 +1,10 @@
+
 jest.mock("../src/services/betService", () => ({
     getBetById: jest.fn(),
     getViewerParticipation: jest.fn(),
+    getBetParticipantDisplayList: jest.fn(),
 }));
+
 
 const betService = require("../src/services/betService");
 const { getBetById } = require("../src/controllers/betController");
@@ -40,10 +43,16 @@ function fakeBet(overrides = {}) {
 describe("getBetById controller", () => {
     let res;
 
+
     beforeEach(() => {
         betService.getBetById.mockReset();
         betService.getViewerParticipation.mockReset();
         betService.getViewerParticipation.mockResolvedValue(null);
+
+        // SCRUM-118: Simulate a successful participant-list lookup.
+        betService.getBetParticipantDisplayList.mockReset();
+        betService.getBetParticipantDisplayList.mockResolvedValue([]);
+
         res = createRes();
     });
 
@@ -91,7 +100,7 @@ describe("getBetById controller", () => {
 
     it("returns 500 if betService throws unexpectedly", async () => {
         betService.getBetById.mockRejectedValue(new Error("Firestore is down"));
-        const consoleErrorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+        const consoleErrorSpy = jest.spyOn(console, "error").mockImplementation(() => { });
 
         const req = { params: { id: "bet-1" }, user: { uid: "creator-uid" } };
         await getBetById(req, res);
@@ -104,22 +113,79 @@ describe("getBetById controller", () => {
     it("includes the viewer's participation when they've joined, looked up with the token's uid", async () => {
         betService.getBetById.mockResolvedValue(fakeBet());
         betService.getViewerParticipation.mockResolvedValue({ side: "B", role: "participant" });
- 
+
         const req = { params: { id: "bet-1" }, user: { uid: "joiner-uid" } };
         await getBetById(req, res);
- 
+
         expect(res.statusCode).toBe(200);
         expect(res.body.viewerParticipation).toEqual({ side: "B", role: "participant" });
         expect(betService.getViewerParticipation).toHaveBeenCalledWith("bet-1", "joiner-uid");
     });
- 
+
     it("doesn't look up participation for a private bet it hides with 404", async () => {
         betService.getBetById.mockResolvedValue(fakeBet({ visibility: "private", creatorUid: "creator-uid" }));
- 
+
         const req = { params: { id: "bet-1" }, user: { uid: "someone-else" } };
         await getBetById(req, res);
- 
+
         expect(res.statusCode).toBe(404);
         expect(betService.getViewerParticipation).not.toHaveBeenCalled();
     });
+
+    it("returns participant names only for someone who joined the bet", async () => {
+        betService.getBetById.mockResolvedValue(fakeBet());
+
+        betService.getViewerParticipation.mockResolvedValue({
+            side: "B",
+            role: "participant",
+        });
+
+        const safeParticipants = [
+            { side: "A", displayName: "Alex" },
+            { side: "B", displayName: null },
+        ];
+
+        betService.getBetParticipantDisplayList.mockResolvedValue(
+            safeParticipants
+        );
+
+        const req = {
+            params: { id: "bet-1" },
+            user: { uid: "joiner-uid" },
+        };
+
+        await getBetById(req, res);
+
+        expect(res.statusCode).toBe(200);
+        expect(res.body.participants).toEqual(safeParticipants);
+        expect(
+            betService.getBetParticipantDisplayList
+        ).toHaveBeenCalledWith("bet-1");
+    });
+
+    it("does not expose participant IDs or names to someone who has not joined", async () => {
+        betService.getBetById.mockResolvedValue(
+            fakeBet({
+                participantUids: ["creator-uid", "joiner-uid"],
+            })
+        );
+
+        betService.getViewerParticipation.mockResolvedValue(null);
+
+        const req = {
+            params: { id: "bet-1" },
+            user: { uid: "outsider-uid" },
+        };
+
+        await getBetById(req, res);
+
+        expect(res.statusCode).toBe(200);
+        expect(res.body.participants).toBeUndefined();
+        expect(res.body.bet.participantUids).toBeUndefined();
+
+        expect(
+            betService.getBetParticipantDisplayList
+        ).not.toHaveBeenCalled();
+    });
+
 });

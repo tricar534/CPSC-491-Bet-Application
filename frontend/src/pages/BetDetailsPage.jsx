@@ -1,9 +1,9 @@
-import {useEffect, useRef, useState} from "react";
-import {Navigate, useParams, Link} from "react-router-dom";
-import {useAuth} from "../context/useAuth";
-import {apiGet, ApiError} from "../services/apiClient";
+import { useEffect, useRef, useState } from "react";
+import { Navigate, useParams, Link } from "react-router-dom";
+import { useAuth } from "../context/useAuth";
+import { apiGet, ApiError } from "../services/apiClient";
 import BetJoinSection from "../components/BetJoinSection";
-import {outcomeForSide} from "../utils/betJoinEligibility";
+import { outcomeForSide } from "../utils/betJoinEligibility";
 import "./BetDetailsPage.css";
 
 const RESOLUTION_METHOD_LABELS = {
@@ -35,10 +35,11 @@ function formatResolutionMethod(resolutionMethod) {
 }
 
 function BetDetailsPage() {
-    const {loading: authLoading, isAuthenticated, uid, emailVerified} = useAuth();
-    const {betId} = useParams();
+    const { loading: authLoading, isAuthenticated, uid, emailVerified } = useAuth();
+    const { betId } = useParams();
     const [bet, setBet] = useState(null);
     const [viewerParticipation, setViewerParticipation] = useState(null);
+    const [participants, setParticipants] = useState([]);
     const [fetching, setFetching] = useState(true);
     const [notFound, setNotFound] = useState(false);
     const [error, setError] = useState("");
@@ -67,6 +68,7 @@ function BetDetailsPage() {
                 if (!cancelled) {
                     setBet(data?.bet ?? null);
                     setViewerParticipation(data?.viewerParticipation ?? null);
+                    setParticipants(Array.isArray(data?.participants) ? data.participants : []);
                 }
             } catch (err) {
                 if (cancelled) {
@@ -93,12 +95,16 @@ function BetDetailsPage() {
     }, [isAuthenticated, betId]);
 
     function handleJoined(data) {
-        // Ignore a join that finished after the user moved to another Bet.
         if (data?.bet?.id !== betIdRef.current) {
             return;
         }
+
         setBet(data.bet);
         setViewerParticipation(data?.viewerParticipation ?? null);
+        setParticipants([]);
+
+        // Retrieve the updated participant list after joining.
+        void refreshBet();
     }
 
     // Reloads the Bet without the loading screen, for example after the server says the
@@ -111,6 +117,7 @@ function BetDetailsPage() {
             if (betIdRef.current === requestedBetId) {
                 setBet(data?.bet ?? null);
                 setViewerParticipation(data?.viewerParticipation ?? null);
+                setParticipants(Array.isArray(data?.participants) ? data.participants : []);
             }
         } catch (err) {
             // The "already joined" message stays on screen, so there's nothing else to show.
@@ -123,7 +130,7 @@ function BetDetailsPage() {
     }
 
     if (!isAuthenticated) {
-        return <Navigate to="/login" replace/>;
+        return <Navigate to="/login" replace />;
     }
 
     let content;
@@ -175,6 +182,48 @@ function BetDetailsPage() {
                         <dd>{bet.participantCount ?? 0}</dd>
                     </div>
                 </dl>
+
+                {viewerParticipation && (
+                    <div className="bet-participants">
+                        <h2>Bet Participants</h2>
+
+                        {["A", "B"].map((side) => {
+                            const people = participants.filter(
+                                (person) => person.side === side
+                            );
+
+                            const count = side === "A"
+                                ? bet.sideACount
+                                : bet.sideBCount;
+
+                            return (
+                                <div key={side} className="bet-participants-side">
+                                    <h3>
+                                        {outcomeForSide(bet, side)}
+                                        {" — "}
+                                        {count ?? 0} joined
+                                    </h3>
+
+                                    {people.length > 0 ? (
+                                        <ul>
+                                            {people.map((person, index) => (
+                                                <li key={`${side}-${index}`}>
+                                                    {typeof person.displayName === "string" &&
+                                                        person.displayName.trim()
+                                                        ? person.displayName
+                                                        : "Anonymous participant"}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    ) : (
+                                        <p>Participant details unavailable.</p>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
+
             </section>
         );
     }
