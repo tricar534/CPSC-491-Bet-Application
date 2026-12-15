@@ -1,3 +1,6 @@
+
+    
+  
 import {useState} from "react";
 import {useNavigate, Link} from "react-router-dom";
 import {loginUser} from "../services/authService";
@@ -7,6 +10,7 @@ import "./AuthPages.css";
 function LoginPage() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [showPassword, setShowPassword] = useState(true);
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
     const navigate = useNavigate();
@@ -64,13 +68,24 @@ function LoginPage() {
                         </div>
                         <div className="auth-field">
                             <label htmlFor="password">Password</label>
-                            <input
-                                id="password"
-                                type="password"
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
-                                required
-                            />
+                            <div className="password-wrapper">
+                                <input
+                                    id="password"
+                                    type={showPassword ? "text" : "password"}
+                                    value={password}
+                                    onChange={(e) => setPassword(e.target.value)}
+                                    required
+                                />
+                                <button
+                                    type="button"
+                                    className="password-toggle"
+                                    aria-label={showPassword ? "Hide password" : "Show password"}
+                                    aria-controls="password"
+                                    onClick={() => setShowPassword((visible) => !visible)}
+                                >
+                                    {showPassword ? "Hide" : "Show"}
+                                </button>
+                            </div>
                         </div>
                         <button type="submit" className="auth-submit" disabled={loading}>
                             {loading ? "Logging in..." : "Log In"}
@@ -88,3 +103,5 @@ function LoginPage() {
 
 
 export default LoginPage;
+
+
